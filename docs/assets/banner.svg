@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="应急通 ResQNet">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#040b17"/>
+      <stop offset="0.55" stop-color="#081a2e"/>
+      <stop offset="1" stop-color="#0b2a3f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.82" cy="0.28" r="0.6">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#34d399" stop-opacity="0.25"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#7dd3fc" stroke-opacity="0.06"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <rect width="1200" height="300" fill="url(#grid)"/>
+  <rect width="1200" height="300" fill="url(#glow)"/>
+
+  <g stroke="url(#line)" stroke-width="1.4" fill="none">
+    <path d="M760 96 875 62 980 118 1060 84"/>
+    <path d="M760 96 830 170 980 118"/>
+    <path d="M830 170 940 208 1060 160 1060 84"/>
+    <path d="M940 208 1000 246"/>
+    <path d="M875 62 940 208"/>
+    <path d="M1060 160 1000 246"/>
+  </g>
+  <g fill="#38bdf8">
+    <circle cx="760" cy="96" r="5"/>
+    <circle cx="875" cy="62" r="4"/>
+    <circle cx="830" cy="170" r="4"/>
+    <circle cx="940" cy="208" r="5"/>
+    <circle cx="1000" cy="246" r="4"/>
+    <circle cx="1060" cy="160" r="4"/>
+  </g>
+  <g fill="#34d399">
+    <circle cx="980" cy="118" r="6"/>
+    <circle cx="1060" cy="84" r="4"/>
+  </g>
+  <circle cx="980" cy="118" r="14" fill="none" stroke="#34d399" stroke-opacity="0.35"/>
+  <circle cx="980" cy="118" r="24" fill="none" stroke="#34d399" stroke-opacity="0.16"/>
+
+  <g font-family="'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+    <g transform="translate(64 70)">
+      <rect width="72" height="72" rx="18" fill="#0e7490" fill-opacity="0.25" stroke="#22d3ee" stroke-opacity="0.5"/>
+      <text x="36" y="46" font-size="30" font-weight="700" fill="#67e8f9" text-anchor="middle" letter-spacing="1">RQ</text>
+    </g>
+    <text x="156" y="122" font-size="46" font-weight="700" fill="#f1f5f9" letter-spacing="1">应急通 ResQNet</text>
+    <text x="158" y="158" font-size="19" fill="#94a3b8" letter-spacing="0.5">去中心化应急救援信息互通平台</text>
+    <text x="158" y="196" font-size="14.5" fill="#64748b" letter-spacing="0.4">无中心服务器 · 多跳自组网 · SOS / 语音 / 位置 / 北斗</text>
+  </g>
+
+  <g font-family="'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="13">
+    <g transform="translate(64 232)">
+      <rect width="104" height="30" rx="15" fill="#0b2537" stroke="#1e4b63"/>
+      <text x="52" y="20" fill="#7dd3fc" text-anchor="middle">手机 · 电脑 · 网页</text>
+    </g>
+    <g transform="translate(180 232)">
+      <rect width="92" height="30" rx="15" fill="#0b2537" stroke="#1e4b63"/>
+      <text x="46" y="20" fill="#7dd3fc" text-anchor="middle">LoRa 网关</text>
+    </g>
+    <g transform="translate(284 232)">
+      <rect width="88" height="30" rx="15" fill="#0b2537" stroke="#1e4b63"/>
+      <text x="44" y="20" fill="#7dd3fc" text-anchor="middle">北斗短报文</text>
+    </g>
+    <g transform="translate(384 232)">
+      <rect width="96" height="30" rx="15" fill="#0b2537" stroke="#1e4b63"/>
+      <text x="48" y="20" fill="#7dd3fc" text-anchor="middle">免安装 exe</text>
+    </g>
+  </g>
+
+  <g transform="translate(1132 36)">
+    <rect width="36" height="36" rx="10" fill="#052e2b" stroke="#34d399" stroke-opacity="0.5"/>
+    <circle cx="18" cy="18" r="4" fill="#34d399"/>
+    <circle cx="18" cy="18" r="10" fill="none" stroke="#34d399" stroke-opacity="0.4"/>
+    <circle cx="18" cy="18" r="16" fill="none" stroke="#34d399" stroke-opacity="0.15"/>
+  </g>
+</svg>
