@@ -1,4 +1,4 @@
-import type { Channel, EventKind, FeedEvent, InFlight, Link, Metrics, Packet, RadioMode, RescueTeam, ScenarioKey, SimNode, Snapshot, VoiceJobView } from './types';
+import type { Channel, DirectKind, DirectPair, EventKind, FeedEvent, InFlight, Link, Metrics, Packet, RadioMode, RescueTeam, ScenarioKey, SimNode, Snapshot, VoiceJobView } from './types';
 import { buildTerrain, distance, linkCost, LINK_THRESHOLD_DB, METERS_PER_UNIT, snrForLink } from './terrain';
 import { clampWorld, createScenario, createTeams } from './scenarios';
 
@@ -21,6 +21,8 @@ export class MeshEngine {
   positionEnabled = true;
   teams: RescueTeam[] = [];
   lastSos: { x: number; y: number; nodeName: string } | null = null;
+  directPairs: DirectPair[] = [];
+  private directQueue: { a: string; b: string; kind: DirectKind; text: string; at: number }[] = [];
   private beidouAckCount = 0;
   private beidouJobs: { sosId: string; nodeId: string; deliverAt: number; ackAt: number; delivered: boolean; acked: boolean }[] = [];
   private offlineQueue = new Map<string, Packet[]>();
@@ -70,6 +72,8 @@ export class MeshEngine {
     this.offlineQueue = new Map();
     this.teams = createTeams(scenario);
     this.lastSos = null;
+    this.directPairs = [];
+    this.directQueue = [];
     this.tally = { sent: 0, delivered: 0, hops: 0, latency: 0, received: 0 };
     for (const node of this.nodes) {
       this.seen.set(node.id, new Set());
@@ -149,6 +153,8 @@ export class MeshEngine {
     this.updateInFlight(step);
     this.flushOfflineQueue();
     this.processBeidou();
+    this.processDirect();
+    this.validateDirect();
     this.processSosJobs();
   }
 
@@ -554,8 +560,83 @@ export class MeshEngine {
     this.log('info', `${team.name} 返回待命点`);
   }
 
-  private moveTeams(dt: number): void {
-    for (const team of this.teams) {
+  directLabel(kind: DirectKind): string {
+    return kind === 'wifi' ? 'Wi-Fi Direct' : kind === 'ble' ? '蓝牙直连' : 'WebRTC 口令';
+  }
+
+  private directRange(kind: DirectKind): number {
+    return kind === 'wifi' ? 300 : kind === 'ble' ? 100 : 5000;
+  }
+
+  directConnect(aId: string, bId: string, kind: DirectKind): boolean {
+    const a = this.node(aId);
+    const b = this.node(bId);
+    if (!a || !b || aId === bId) {
+      this.log('warn', '请选择两台不同的手机');
+      return false;
+    }
+    const meters = distance(a, b) * METERS_PER_UNIT;
+    const range = this.directRange(kind);
+    if (meters > range) {
+      this.log('warn', `${a.name} 与 ${b.name} 相距 ${meters.toFixed(0)} m，超出 ${this.directLabel(kind)} 范围（${range} m）`);
+      return false;
+    }
+    const existing = this.directPairs.find((pair) => (pair.a === aId && pair.b === bId) || (pair.a === bId && pair.b === aId));
+    if (existing) existing.kind = kind;
+    else this.directPairs.push({ a: aId, b: bId, kind });
+    this.log('ack', `${a.name} 与 ${b.name} 建立 ${this.directLabel(kind)} 直连（${meters.toFixed(0)} m，无网关）`);
+    return true;
+  }
+
+  directSend(aId: string, bId: string, text: string): boolean {
+    const pair = this.directPairs.find((item) => (item.a === aId && item.b === bId) || (item.a === bId && item.b === aId));
+    if (!pair) {
+      this.log('warn', '尚未建立直连，请先让两台手机直连');
+      return false;
+    }
+    const a = this.node(aId);
+    const b = this.node(bId);
+    if (!a || !b) return false;
+    this.log('send', `${a.name} → ${b.name}（${this.directLabel(pair.kind)}）：${text}`);
+    this.directQueue.push({ a: aId, b: bId, kind: pair.kind, text, at: this.clock + 0.5 });
+    return true;
+  }
+
+  clearDirect(): void {
+    if (this.directPairs.length === 0) return;
+    this.directPairs = [];
+    this.log('info', '已断开手机直连');
+  }
+
+  private processDirect(): void {
+    const due = this.directQueue.filter((item) => this.clock >= item.at);
+    if (due.length === 0) return;
+    this.directQueue = this.directQueue.filter((item) => this.clock < item.at);
+    for (const item of due) {
+      const a = this.node(item.a);
+      const b = this.node(item.b);
+      if (!a || !b) continue;
+      this.log('deliver', `${b.name} 收到 ${a.name} 的${this.directLabel(item.kind)}消息：${item.text}（无网关、无 Mesh）`);
+      this.log('ack', '直连回执已返回');
+    }
+  }
+
+  private validateDirect(): void {
+    for (const pair of [...this.directPairs]) {
+      const a = this.node(pair.a);
+      const b = this.node(pair.b);
+      if (!a || !b) {
+        this.directPairs = this.directPairs.filter((item) => item !== pair);
+        continue;
+      }
+      if (distance(a, b) * METERS_PER_UNIT > this.directRange(pair.kind)) {
+        this.directPairs = this.directPairs.filter((item) => item !== pair);
+        this.log('warn', `${this.directLabel(pair.kind)} 直连断开：${a.name} 与 ${b.name} 超出范围`);
+      }
+    }
+  }
+
+  private moveTeams(dt: number): void {    for (const team of this.teams) {
       if (team.status !== 'moving' || team.targetX === undefined || team.targetY === undefined) continue;
       const dx = team.targetX - team.x;
       const dy = team.targetY - team.y;
@@ -682,6 +763,7 @@ export class MeshEngine {
       beidouPending: this.beidouJobs.filter((j) => !j.acked).length,
       teams: this.teams.map((team) => ({ ...team })),
       lastSos: this.lastSos,
+      directPairs: this.directPairs.map((pair) => ({ ...pair })),
     };
   }
 }

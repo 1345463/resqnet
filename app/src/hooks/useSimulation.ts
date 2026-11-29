@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MeshEngine } from '../core/engine';
-import type { Channel, RadioMode, ScenarioKey } from '../core/types';
+import type { Channel, DirectKind, RadioMode, ScenarioKey } from '../core/types';
 
 export function useSimulation() {
   const engineRef = useRef<MeshEngine | null>(null);
@@ -101,6 +101,18 @@ export function useSimulation() {
       },
       recallTeam: (id: string) => {
         engine.recallTeam(id);
+        setSnap(engine.getSnapshot());
+      },
+      directConnect: (a: string, b: string, kind: DirectKind) => {
+        engine.directConnect(a, b, kind);
+        setSnap(engine.getSnapshot());
+      },
+      directSend: (a: string, b: string, text: string) => {
+        engine.directSend(a, b, text);
+        setSnap(engine.getSnapshot());
+      },
+      clearDirect: () => {
+        engine.clearDirect();
         setSnap(engine.getSnapshot());
       },
     }),

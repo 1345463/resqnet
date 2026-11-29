@@ -52,13 +52,13 @@ function makeNode(
   };
 }
 
-function phoneRing(rng: () => number, prefix: string, cx: number, cy: number, radius: number, count: number): SimNode[] {
+function phoneRing(rng: () => number, prefix: string, cx: number, cy: number, radius: number, count: number, mobile = true): SimNode[] {
   const nodes: SimNode[] = [];
   for (let i = 0; i < count; i += 1) {
     const angle = rng() * Math.PI * 2;
     const r = radius * (0.25 + rng() * 0.75);
     nodes.push(
-      makeNode(rng, 'phone', `${prefix}-${String(i + 1).padStart(2, '0')}`, cx + Math.cos(angle) * r, cy + Math.sin(angle) * r, true)
+      makeNode(rng, 'phone', `${prefix}-${String(i + 1).padStart(2, '0')}`, cx + Math.cos(angle) * r, cy + Math.sin(angle) * r, mobile)
     );
   }
   return nodes;
@@ -81,6 +81,7 @@ export function createScenario(key: ScenarioKey): Scenario {
     ];
     nodes.push(...phoneRing(rng, '居民', 520, 380, 250, 26));
     nodes.push(...phoneRing(rng, '近场', 520, 380, 10, 4));
+    nodes.push(...phoneRing(rng, '直连', 560, 330, 2, 3, false));
     return { key, terrain, nodes };
   }
 
@@ -100,6 +101,7 @@ export function createScenario(key: ScenarioKey): Scenario {
       nodes.push(makeNode(rng, 'phone', `队员-${String(i + 1).padStart(2, '0')}`, x, y, true));
     }
     nodes.push(...phoneRing(rng, '近场', 240, 540, 10, 4));
+    nodes.push(...phoneRing(rng, '直连', 300, 500, 2, 3, false));
     return { key, terrain, nodes };
   }
 
@@ -117,6 +119,7 @@ export function createScenario(key: ScenarioKey): Scenario {
   nodes.push(...phoneRing(rng, '居民', 720, 240, 130, 16));
   nodes.push(...phoneRing(rng, '居民', 480, 570, 120, 15));
   nodes.push(...phoneRing(rng, '近场', 480, 570, 10, 4));
+  nodes.push(...phoneRing(rng, '直连', 440, 520, 2, 3, false));
   return { key, terrain, nodes };
 }
 

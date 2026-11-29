@@ -298,6 +298,34 @@ export function MapCanvas({ engine, selectedId, onSelect }: Props) {
       }
     };
 
+    const drawDirect = () => {
+      for (const pair of engine.directPairs) {
+        const a = engine.nodes.find((n) => n.id === pair.a);
+        const b = engine.nodes.find((n) => n.id === pair.b);
+        if (!a || !b) continue;
+        const sa = nodeScreen(a);
+        const sb = nodeScreen(b);
+        ctx.setLineDash([10, 6]);
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(sa.x, sa.y);
+        ctx.lineTo(sb.x, sb.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const mx = (sa.x + sb.x) / 2;
+        const my = (sa.y + sb.y) / 2;
+        const label = pair.kind === 'wifi' ? 'Wi-Fi Direct' : pair.kind === 'ble' ? '蓝牙直连' : 'WebRTC';
+        ctx.font = '10px "Noto Sans SC", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const width = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(6, 12, 21, 0.85)';
+        ctx.fillRect(mx - width / 2 - 3, my - 13, width + 6, 14);
+        ctx.fillStyle = '#e9d5ff';
+        ctx.fillText(label, mx, my - 3);
+      }
+    };
+
     const drawPackets = () => {
       for (const flight of engine.inFlight) {
         const a = engine.nodes.find((n) => n.id === flight.from);
@@ -329,6 +357,7 @@ export function MapCanvas({ engine, selectedId, onSelect }: Props) {
       drawTrails();
       drawNodes();
       drawTeams();
+      drawDirect();
       drawPackets();
       raf = requestAnimationFrame(draw);
     };

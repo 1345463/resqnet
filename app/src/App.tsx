@@ -3,6 +3,7 @@ import { useSimulation } from './hooks/useSimulation';
 import { MapCanvas } from './components/MapCanvas';
 import { NodePanel } from './components/NodePanel';
 import { TeamPanel } from './components/TeamPanel';
+import { DirectPanel } from './components/DirectPanel';
 import { MessageFeed } from './components/MessageFeed';
 import { Composer } from './components/Composer';
 import { MetricsBar } from './components/MetricsBar';
@@ -108,6 +109,13 @@ export default function App() {
             onDispatch={actions.dispatchTeam}
             onRecall={actions.recallTeam}
           />
+          <DirectPanel
+            nodes={snap.nodes}
+            pairs={snap.directPairs}
+            onConnect={actions.directConnect}
+            onSend={actions.directSend}
+            onClear={actions.clearDirect}
+          />
         </aside>
 
         <section className="col-main">
@@ -120,6 +128,7 @@ export default function App() {
               <span><i style={{ background: '#fbbf24' }} />救援车</span>
               <span><i style={{ background: '#fb7185' }} />指挥车</span>
               <span><i style={{ background: '#e2e8f0' }} />救援队</span>
+              <span><i style={{ background: '#c084fc' }} />手机直连</span>
             </div>
             <div className="map-hint">点击节点选择 · 外圈为电量 · 青色箭头为主中继</div>
           </div>
@@ -154,6 +163,7 @@ export default function App() {
               <li>切「BLE」再选「近场-01」发消息：节点无外链会进入离线队列；切回 LoRa 自动补发</li>
               <li>点「北斗求救」：不依赖 Mesh，约 9 秒后收到卫星回执</li>
               <li>发 SOS 后在左栏「救援队」点派出，看队伍向求救点移动并抵达</li>
+              <li>在「手机直连」选两台直连-xx，点 Wi-Fi Direct / 蓝牙 / WebRTC 建链，地图出现紫色虚线，再发直连消息</li>
             </ol>
             <details className="feature-list">
               <summary>演示端覆盖的功能</summary>
@@ -170,8 +180,14 @@ export default function App() {
                 <li>近场实时语音（BLE/WiFi 直连，不走 Mesh）</li>
                 <li>应急模式：条例第 37 条临时设台登记</li>
                 <li>救援队：按距离显示，可派出/召回，地图上移动并抵达</li>
+                <li>手机直连：Wi-Fi Direct / 蓝牙 / WebRTC，无网关互发消息</li>
               </ul>
             </details>
+            <p className="muted guide-links">
+              <a href="https://resqnet-console-t2bci1hjbry.qoder.zone" target="_blank" rel="noreferrer">管理端</a>
+              <a href="https://resqnet-field-t2bci1hjbry.qoder.zone" target="_blank" rel="noreferrer">现场端 PWA</a>
+              <a href="https://resqnet-field-t2bci1hjbry.qoder.zone/download/ResQNet-field.apk">Android APK</a>
+            </p>
             <p className="demo-status">链路 {snap.radio === 'halow' ? 'Wi-Fi HaLow' : snap.radio === 'ble' ? 'BLE 近场' : 'LoRa 433MHz'} · 离线队列 {snap.queued} 条 · 北斗回执 {snap.beidouAcks}</p>
             <p className="muted">
               本页运行协议仿真：邻居发现、链路度量、中继选举、广播抑制、分片与去重均为真实计算；真实射频链路见作品帖硬件视频。

@@ -4,6 +4,14 @@ export type RadioMode = 'lora' | 'halow' | 'ble';
 
 export type Channel = 'public' | 'team';
 
+export type DirectKind = 'wifi' | 'ble' | 'webrtc';
+
+export interface DirectPair {
+  a: string;
+  b: string;
+  kind: DirectKind;
+}
+
 export type TeamStatus = 'standby' | 'moving' | 'onsite';
 
 export interface RescueTeam {
@@ -133,4 +141,5 @@ export interface Snapshot {
   beidouPending: number;
   teams: RescueTeam[];
   lastSos: { x: number; y: number; nodeName: string } | null;
+  directPairs: DirectPair[];
 }
