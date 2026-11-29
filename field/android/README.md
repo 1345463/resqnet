@@ -35,6 +35,9 @@ export ANDROID_HOME='C:\Android\sdk'
 | 能力 | 实现 |
 |---|---|
 | BLE 网关 | `@capacitor-community/bluetooth-le`，NUS 服务，按行 JSON |
+| Wi-Fi Direct | 原生 `PeerLinkPlugin`：建组 + TCP 广播（8988） |
+| BLE 手机主机 | 原生 GATT Server + 广播，设备名 `ResQNet-Phone` |
+| WebRTC | 浏览器原生 `RTCPeerConnection`，手动口令配对 |
 | 定位 | `@capacitor/geolocation` + 权限 |
 | 地图 | 高德瓦片（需联网），失败时降级为坐标网格 |
 | 离线 | Web 资源打包进 APK，断网可开 |

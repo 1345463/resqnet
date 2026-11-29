@@ -82,7 +82,8 @@ docs/                 可行性论证、协议规范、无线电方案、迭代�
 - 固件说明：[firmware/gateway/README.md](firmware/gateway/README.md)（ESP32-S3 + SX1262，433 MHz 小功率）
 - 电脑端直连：烧 `firmware/usb-bridge`，用 `release/ResQNet/ResQNet.exe` 走 USB 串口（见 [desktop/README.md](desktop/README.md)）
 - 手机现场端：Android Chrome 打开 `https://resqnet-field-t2bci1hjbry.qoder.zone`，可连 ESP32 网关 BLE；无硬件用"演示模式"
-- Android APK：`https://resqnet-field-t2bci1hjbry.qoder.zone/download/ResQNet-field.apk`（原生 BLE + 定位，debug 签名）
+- Android APK：`https://resqnet-field-t2bci1hjbry.qoder.zone/download/ResQNet-field.apk`（原生 BLE + 定位 + 手机直连）
+- 手机直连（无模块）：Wi-Fi Direct（建组/加入）、BLE 手机主机（另一台连它）、WebRTC 口令（同一 Wi-Fi/热点）
 - 管理端连网关：设置 → `ws://<网关IP>:81/`
 - 无硬件联调：`node tools/gw-sim/server.mjs`，管理端连 `ws://127.0.0.1:8081/`
 - 公网 HTTPS 版管理端无法连接局域网 `ws://`（浏览器混合内容限制），现场请用本地管理端

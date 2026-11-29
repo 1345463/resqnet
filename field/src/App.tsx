@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import type { PluginListenerHandle } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import { FieldMap } from './components/FieldMap';
 import { useBle } from './core/ble';
+import { PeerLink, type WifiPeer } from './core/peerLink';
+import { useWebRTC } from './core/webrtc';
 import type { FieldMessage, LinkState, Peer, SelfPosition } from './core/types';
 
 const DEFAULT_POS: SelfPosition = { lat: 30.6598, lon: 104.0633, accuracy: 50, updatedAt: 0 };
@@ -28,6 +31,11 @@ export default function App() {
   const [text, setText] = useState('');
   const [name, setName] = useState(() => localStorage.getItem('resqnet.field.name') ?? '队员-01');
   const [toast, setToast] = useState('');
+  const [wifiState, setWifiState] = useState('idle');
+  const [wifiDetail, setWifiDetail] = useState('');
+  const [wifiPeers, setWifiPeers] = useState<WifiPeer[]>([]);
+  const [rtcCode, setRtcCode] = useState('');
+  const [directHint, setDirectHint] = useState('');
   const simTimerRef = useRef(0);
   const selfRef = useRef(self);
   selfRef.current = self;
@@ -99,6 +107,131 @@ export default function App() {
   }, [pushLog, upsertPeer]);
 
   const ble = useBle(handleLine, onState);
+  const rtc = useWebRTC(handleLine, (state, detail) => {
+    if (state === 'connected') pushLog('WebRTC 直连已建立');
+    if (detail) pushLog(`WebRTC：${detail}`);
+  });
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let handles: PluginListenerHandle[] = [];
+    let cancelled = false;
+    void (async () => {
+      const messageHandle = await PeerLink.addListener('message', (data) => handleLine(data.data));
+      const statusHandle = await PeerLink.addListener('status', (data) => {
+        setWifiState(data.state);
+        setWifiDetail(data.detail ?? '');
+      });
+      const peersHandle = await PeerLink.addListener('peers', (data) => setWifiPeers(data.peers));
+      if (cancelled) {
+        void messageHandle.remove();
+        void statusHandle.remove();
+        void peersHandle.remove();
+        return;
+      }
+      handles = [messageHandle, statusHandle, peersHandle];
+    })();
+    return () => {
+      cancelled = true;
+      handles.forEach((handle) => void handle.remove());
+    };
+  }, [handleLine]);
+
+  const directActive = wifiState === 'connected' || wifiState === 'hosting' || wifiState === 'bleHosting' || rtc.state === 'connected';
+
+  const makeFrame = (kind: string, extra: Record<string, unknown> = {}) => ({
+    v: 1,
+    k: kind,
+    f: `self-${name}`,
+    n: name,
+    r: 'phone',
+    x: self.lat,
+    y: self.lon,
+    b: 100,
+    ts: Date.now(),
+    ...extra,
+  });
+
+  const sendDirect = (kind: string, extra: Record<string, unknown> = {}): boolean => {
+    const frame = makeFrame(kind, extra);
+    if (wifiState === 'bleHosting') {
+      void PeerLink.bleSend({ data: `${JSON.stringify(frame)}\n` });
+      return true;
+    }
+    if (wifiState === 'connected' || wifiState === 'hosting') {
+      void PeerLink.send({ data: `${JSON.stringify(frame)}\n` });
+      return true;
+    }
+    if (rtc.state === 'connected') {
+      return rtc.send(frame);
+    }
+    return false;
+  };
+
+  const directRef = useRef({ active: false, send: (_kind: string) => false as boolean });
+  directRef.current = {
+    active: directActive,
+    send: (kind: string) => sendDirect(kind),
+  };
+
+  const hostWifi = async () => {
+    try {
+      await PeerLink.ensurePermissions();
+      await PeerLink.wifiHost();
+      pushLog('Wi-Fi Direct 主机已创建，等待另一台手机加入');
+    } catch (error) {
+      setDirectHint(error instanceof Error ? error.message : '创建直连失败');
+    }
+  };
+
+  const discoverWifi = async () => {
+    try {
+      await PeerLink.ensurePermissions();
+      const result = await PeerLink.wifiDiscover();
+      setWifiPeers(result.peers);
+      if (result.peers.length === 0) setDirectHint('没发现设备：确认另一台手机已点「创建直连」');
+    } catch (error) {
+      setDirectHint(error instanceof Error ? error.message : '搜索失败');
+    }
+  };
+
+  const joinWifi = async (address: string) => {
+    try {
+      await PeerLink.wifiConnect({ address });
+      pushLog('正在加入 Wi-Fi Direct 群组…');
+    } catch (error) {
+      setDirectHint(error instanceof Error ? error.message : '连接失败');
+    }
+  };
+
+  const stopWifi = async () => {
+    try {
+      await PeerLink.stop();
+    } catch {
+      // 忽略
+    }
+    setWifiPeers([]);
+  };
+
+  const hostBle = async () => {
+    try {
+      await PeerLink.ensurePermissions();
+      await PeerLink.bleHost();
+      pushLog('BLE 手机主机已开启，等待另一台手机连接');
+    } catch (error) {
+      setDirectHint(error instanceof Error ? error.message : '开启 BLE 主机失败');
+    }
+  };
+
+  const wifiLabel = wifiState === 'bleHosting'
+    ? 'BLE 主机'
+    : wifiState === 'hosting'
+      ? 'Wi-Fi 主机'
+      : wifiState === 'connected'
+        ? 'Wi-Fi 已连接'
+        : wifiState === 'idle'
+          ? '未连接'
+          : wifiState;
 
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
@@ -158,12 +291,25 @@ export default function App() {
       const current = selfRef.current;
       if (linkState === 'connected') {
         void ble.send({ k: 'p', n: nameRef.current, x: current.lat, y: current.lon, b: 100 });
+      } else if (directRef.current.active) {
+        directRef.current.send('p');
       }
     }, 10000);
     return () => window.clearInterval(timer);
   }, [ble, linkState, tracking]);
 
   const sendSOS = async () => {
+    if (directActive) {
+      if (!sendDirect('s', { m: '一键求救' })) {
+        setToast('直连发送失败');
+        return;
+      }
+      setMessages((prev) => [makeMessage('out', 'SOS 一键求救', 'sent'), ...prev].slice(0, 60));
+      navigator.vibrate?.([300, 120, 300]);
+      setToast('SOS 已通过手机直连发出');
+      window.setTimeout(() => setToast(''), 2500);
+      return;
+    }
     if (linkState === 'connected') {
       const ok = await ble.send({ k: 's', n: name, x: self.lat, y: self.lon, m: '一键求救' });
       if (!ok) {
@@ -188,6 +334,15 @@ export default function App() {
   const sendText = async () => {
     const value = text.trim();
     if (!value) return;
+    if (directActive) {
+      if (!sendDirect('t', { m: value })) {
+        setToast('直连发送失败');
+        return;
+      }
+      setMessages((prev) => [makeMessage('out', value, 'sent'), ...prev].slice(0, 60));
+      setText('');
+      return;
+    }
     if (linkState === 'connected') {
       const ok = await ble.send({ k: 't', n: name, m: value });
       if (!ok) {
@@ -288,6 +443,85 @@ export default function App() {
           {geoError && <p className="field-hint">{geoError}</p>}
           {toast && <p className="field-toast">{toast}</p>}
         </section>
+
+        <details className="peer-panel">
+          <summary>手机直连（无网关）{directActive ? ' · 已连接' : ''}</summary>
+          <div className="peer-section">
+            <h3>Wi-Fi Direct</h3>
+            <div className="field-row">
+              <button type="button" onClick={() => void hostWifi()}>创建直连</button>
+              <button type="button" onClick={() => void discoverWifi()}>发现设备</button>
+              <button type="button" onClick={() => void stopWifi()}>断开</button>
+            </div>
+            <p className="field-hint">状态：{wifiLabel}{wifiDetail ? ` · ${wifiDetail}` : ''}</p>
+            {wifiPeers.length > 0 && (
+              <ul className="peer-list">
+                {wifiPeers.map((peer) => (
+                  <li key={peer.address}>
+                    <span>{peer.name || peer.address}</span>
+                    <button type="button" onClick={() => void joinWifi(peer.address)}>连接</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="field-hint">两台安卓：A 点创建，B 点发现后连接 A 的设备名</p>
+          </div>
+          <div className="peer-section">
+            <h3>蓝牙手机互连</h3>
+            <div className="field-row">
+              <button type="button" onClick={() => void hostBle()}>本机作为 BLE 主机</button>
+            </div>
+            <p className="field-hint">另一台手机点上方「连接蓝牙网关」，选 ResQNet-Phone</p>
+          </div>
+          <div className="peer-section">
+            <h3>WebRTC 口令</h3>
+            <textarea value={rtcCode} onChange={(e) => setRtcCode(e.target.value)} placeholder="邀约 / 应答码" rows={3} />
+            <div className="field-row">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const code = await rtc.createOffer();
+                    setRtcCode(code);
+                    void navigator.clipboard?.writeText(code);
+                  } catch {
+                    setDirectHint('生成邀约失败');
+                  }
+                }}
+              >
+                生成邀约
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const code = await rtc.acceptOffer(rtcCode);
+                    setRtcCode(code);
+                    void navigator.clipboard?.writeText(code);
+                  } catch {
+                    setDirectHint('邀约无效');
+                  }
+                }}
+              >
+                生成应答
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await rtc.acceptAnswer(rtcCode);
+                  } catch {
+                    setDirectHint('应答无效');
+                  }
+                }}
+              >
+                完成连接
+              </button>
+            </div>
+            <p className="field-hint">同一 Wi-Fi/热点；状态：{rtc.state}</p>
+          </div>
+          {directHint && <p className="field-hint">{directHint}</p>}
+        </details>
 
         <section className="field-settings">
           <label>
