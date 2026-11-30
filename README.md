@@ -96,7 +96,7 @@ ResQNet 的做法：
 | Android APK | 原生 BLE、系统定位、Wi-Fi Direct、BLE 主机、WebRTC 口令直连 | 已实现 |
 | 电脑端 exe | Electron 免安装、本地静态服务、Web Serial、USB LoRa 桥 | 已实现 |
 | 救援队 | 按距离排序、派出/召回、地图移动与抵达 | 已实现 |
-| 手机直连 | Wi-Fi Direct（约 300 m）/ 蓝牙（约 100 m）/ WebRTC（同网络） | 已实现 |
+| 手机直连 | Wi-Fi Direct（约 300 m）/ 蓝牙（约 100 m）/ WebRTC（自定义口令，同网络） | 已实现 |
 | 四端互通 | 现场端 / 管理端 / 电脑端经 link-hub 中继互转位置、SOS、文字与指令 | 已实现 |
 | iOS | Capacitor 工程可复用，签名与上架待做 | 规划中 |
 

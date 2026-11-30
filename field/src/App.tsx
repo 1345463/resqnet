@@ -38,6 +38,12 @@ export default function App() {
   const [rtcCode, setRtcCode] = useState('');
   const [directHint, setDirectHint] = useState('');
   const [hubUrl, setHubUrl] = useState(() => localStorage.getItem('resqnet.field.hub') ?? 'ws://127.0.0.1:8088/field');
+  const [rtcRoom, setRtcRoom] = useState(() => localStorage.getItem('resqnet.field.rtcRoom') ?? 'RESQ-01');
+  const [rtcRole, setRtcRole] = useState<'host' | 'guest' | null>(null);
+  const rtcRoomRef = useRef(rtcRoom);
+  rtcRoomRef.current = rtcRoom;
+  const rtcRoleRef = useRef(rtcRole);
+  rtcRoleRef.current = rtcRole;
   const simTimerRef = useRef(0);
   const selfRef = useRef(self);
   selfRef.current = self;
@@ -131,6 +137,33 @@ export default function App() {
       hubRef.current?.send({ type: 'ack', messageId: data.id });
       return;
     }
+    if (type === 'rtc-hello' || type === 'rtc-offer' || type === 'rtc-answer') {
+      if (String(data.room ?? '') !== rtcRoomRef.current.trim()) return;
+      void (async () => {
+        try {
+          if (type === 'rtc-hello') {
+            if (rtcRoleRef.current !== 'host') return;
+            const code = await rtcRef.current?.createOffer();
+            if (code) hubRef.current?.send({ type: 'rtc-offer', room: rtcRoomRef.current.trim(), code });
+            pushLog(`同伴加入口令「${rtcRoomRef.current.trim()}」，已发送直连邀约`);
+            return;
+          }
+          if (type === 'rtc-offer') {
+            const code = await rtcRef.current?.acceptOffer(String(data.code ?? ''));
+            if (code) hubRef.current?.send({ type: 'rtc-answer', room: rtcRoomRef.current.trim(), code });
+            pushLog(`收到 ${String(data.fromName ?? '同伴')} 的直连邀约`);
+            return;
+          }
+          if (type === 'rtc-answer') {
+            await rtcRef.current?.acceptAnswer(String(data.code ?? ''));
+            pushLog('直连应答已应用');
+          }
+        } catch {
+          setDirectHint('口令直连协商失败，请重试');
+        }
+      })();
+      return;
+    }
     if (type === 'position' || type === 'sos' || type === 'peer') {
       const lat = Number(data.lat ?? 0);
       const lon = Number(data.lon ?? 0);
@@ -153,6 +186,8 @@ export default function App() {
 
   const hub = useHub(handleHubMessage);
   hubRef.current = hub;
+  const rtcRef = useRef(rtc);
+  rtcRef.current = rtc;
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -475,6 +510,56 @@ export default function App() {
     localStorage.setItem('resqnet.field.hub', value);
   };
 
+  const updateRtcRoom = (value: string) => {
+    setRtcRoom(value);
+    localStorage.setItem('resqnet.field.rtcRoom', value);
+  };
+
+  const startRtcRoom = async () => {
+    const room = rtcRoom.trim();
+    if (!room) {
+      setDirectHint('请先输入自定义口令');
+      return;
+    }
+    if (!hub.connected) {
+      setDirectHint('口令直连需要先连接控制台中继');
+      return;
+    }
+    setRtcRole('host');
+    setDirectHint(`正在用口令「${room}」发起直连…`);
+    try {
+      const code = await rtc.createOffer();
+      const ok = hub.send({ type: 'rtc-offer', room, code });
+      setDirectHint(ok ? `已用口令「${room}」发起直连，等待同伴加入` : '邀约发送失败');
+      if (ok) pushLog(`已发起直连口令「${room}」`);
+    } catch {
+      setDirectHint('生成直连邀约失败');
+    }
+  };
+
+  const joinRtcRoom = () => {
+    const room = rtcRoom.trim();
+    if (!room) {
+      setDirectHint('请先输入自定义口令');
+      return;
+    }
+    if (!hub.connected) {
+      setDirectHint('口令直连需要先连接控制台中继');
+      return;
+    }
+    setRtcRole('guest');
+    const ok = hub.send({ type: 'rtc-hello', room });
+    setDirectHint(ok ? `已申请加入「${room}」，等待对方发起` : '加入请求发送失败');
+    if (ok) pushLog(`已申请加入直连口令「${room}」`);
+  };
+
+  const stopRtcRoom = () => {
+    rtc.close();
+    setRtcRole(null);
+    if (hub.connected) hub.send({ type: 'rtc-close', room: rtcRoom.trim() });
+    setDirectHint('已断开直连');
+  };
+
   const statusText = (linkState === 'connected'
     ? `蓝牙已连接${ble.deviceName ? ` · ${ble.deviceName}` : ''}`
     : linkState === 'sim'
@@ -575,6 +660,19 @@ export default function App() {
           </div>
           <div className="peer-section">
             <h3>WebRTC 口令</h3>
+            <p className="field-hint">自定义口令：同一中继下两端输入相同口令即可自动交换连接参数，无需复制长码</p>
+            <div className="field-row">
+              <input value={rtcRoom} onChange={(e) => updateRtcRoom(e.target.value)} placeholder="自定义口令，如 TEAM-7" />
+            </div>
+            <div className="field-row">
+              <button type="button" disabled={!hub.connected} onClick={() => void startRtcRoom()}>发起直连</button>
+              <button type="button" disabled={!hub.connected} onClick={joinRtcRoom}>加入直连</button>
+              <button type="button" onClick={stopRtcRoom}>断开</button>
+            </div>
+            <p className="field-hint">
+              口令模式：{rtcRole === 'host' ? '已发起' : rtcRole === 'guest' ? '已申请加入' : '未启用'} · {hub.connected ? '中继在线' : '需先连接控制台中继'}
+            </p>
+            <p className="field-hint">备用：手动复制 SDP</p>
             <textarea value={rtcCode} onChange={(e) => setRtcCode(e.target.value)} placeholder="邀约 / 应答码" rows={3} />
             <div className="field-row">
               <button

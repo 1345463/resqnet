@@ -29,6 +29,22 @@ PORT=8090 node tools/link-hub/server.mjs
 
 连接成功时管理端顶栏显示“链路在线”，现场端显示“控制台在线”。
 
+## WebRTC 自定义口令
+
+两台现场端连同一中继，在「WebRTC 口令」里输入相同的自定义口令（如 `TEAM-7`）：
+
+1. 一端点「发起直连」：生成 SDP 并经中继发送 `rtc-offer`
+2. 另一端点「加入直连」：发送 `rtc-hello`，发起方自动回 offer，加入方自动回 `rtc-answer`
+3. 协商完成后数据走 WebRTC 点对点，不再经过中继
+
+口令只是房间号，不是 SDP；SDP 仍由浏览器生成，中继只负责转发。房间口令为明文，仅用于现场演示。
+
+```json
+{"type":"rtc-hello","room":"TEAM-7"}
+{"type":"rtc-offer","room":"TEAM-7","code":"<base64 SDP>"}
+{"type":"rtc-answer","room":"TEAM-7","code":"<base64 SDP>"}
+```
+
 ## 限制
 
 - 公网 HTTPS 页面（`https://...qoder.zone`）连局域网 `ws://` 会被浏览器按混合内容拦截。请用：

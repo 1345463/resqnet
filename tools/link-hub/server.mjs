@@ -137,6 +137,20 @@ function handleFieldMessage(client, msg) {
   }
   if (type === 'ack') {
     broadcastTo('console', { type: 'ack', messageId: msg.messageId, ok: true });
+    return;
+  }
+  if (type === 'rtc-offer' || type === 'rtc-answer' || type === 'rtc-hello' || type === 'rtc-close') {
+    const room = String(msg.room || '').trim();
+    if (!room) return;
+    broadcastTo('field', {
+      type,
+      room,
+      code: msg.code,
+      from: nodeId,
+      fromName: client.name,
+      ts: Date.now(),
+    }, client);
+    console.log(`[hub] ${type} room=${room} from ${client.name}`);
   }
 }
 
