@@ -149,6 +149,10 @@ cd field && npm install && npm run dev
 
 # 网关模拟器（无硬件联调）
 node tools/gw-sim/server.mjs                # ws://127.0.0.1:8081/
+
+# 四端互通（现场端 / 管理端 / 电脑端，无 LoRa 硬件）
+node tools/link-hub/server.mjs              # 管理端填 ws://<电脑IP>:8088/console
+                                            # 现场端填 ws://<电脑IP>:8088/field
 ```
 
 > 本机若因代理证书或作用域包 404 失败：先 `NODE_OPTIONS=--use-system-ca node tools/npm-registry-proxy.js`，并把对应 `.npmrc` 指向 `http://127.0.0.1:4873/`。

@@ -2,6 +2,17 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/) 与 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [Unreleased]
+
+### Added
+- `tools/link-hub/`：无依赖本机 WebSocket 中继，现场端、管理端、电脑端无 LoRa 硬件也能互通
+- 现场端「控制台中继（WebSocket）」：上报位置/SOS/文字，接收管理端指令与回执
+- 管理端顶栏「定位我」：浏览器定位授权后把本机加入台账并在地图居中，失败有明确提示
+- Android 允许混合内容，APK 可连接局域网 `ws://` 中继
+
+### Changed
+- 现场端状态栏显示「控制台在线」；中继连接后可和管理端双向收发
+
 ## [1.0.0] - 2026-11-29
 
 首个完整可演示版本：协议仿真、管理端、现场端、Android APK、电脑端与 LoRa 网关全部打通。

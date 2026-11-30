@@ -6,6 +6,7 @@ import { FieldMap } from './components/FieldMap';
 import { useBle } from './core/ble';
 import { PeerLink, type WifiPeer } from './core/peerLink';
 import { useWebRTC } from './core/webrtc';
+import { useHub } from './core/hub';
 import type { FieldMessage, LinkState, Peer, SelfPosition } from './core/types';
 
 const DEFAULT_POS: SelfPosition = { lat: 30.6598, lon: 104.0633, accuracy: 50, updatedAt: 0 };
@@ -36,11 +37,13 @@ export default function App() {
   const [wifiPeers, setWifiPeers] = useState<WifiPeer[]>([]);
   const [rtcCode, setRtcCode] = useState('');
   const [directHint, setDirectHint] = useState('');
+  const [hubUrl, setHubUrl] = useState(() => localStorage.getItem('resqnet.field.hub') ?? 'ws://127.0.0.1:8088/field');
   const simTimerRef = useRef(0);
   const selfRef = useRef(self);
   selfRef.current = self;
   const nameRef = useRef(name);
   nameRef.current = name;
+  const hubRef = useRef<{ send: (payload: Record<string, unknown>) => boolean } | null>(null);
 
   const pushLog = useCallback((textValue: string) => {
     setMessages((prev) => [makeMessage('in', textValue), ...prev].slice(0, 60));
@@ -111,6 +114,45 @@ export default function App() {
     if (state === 'connected') pushLog('WebRTC 直连已建立');
     if (detail) pushLog(`WebRTC：${detail}`);
   });
+
+  const handleHubMessage = useCallback((data: Record<string, unknown>) => {
+    const type = String(data.type ?? '');
+    if (type === 'hello') {
+      pushLog('控制台中继已连接');
+      return;
+    }
+    if (type === 'ack') {
+      setMessages((prev) => prev.map((m) => (m.status === 'sent' ? { ...m, status: 'acked' } : m)));
+      pushLog('指挥端已回执');
+      return;
+    }
+    if (type === 'command') {
+      pushLog(`指挥端：${String(data.text ?? '')}`);
+      hubRef.current?.send({ type: 'ack', messageId: data.id });
+      return;
+    }
+    if (type === 'position' || type === 'sos' || type === 'peer') {
+      const lat = Number(data.lat ?? 0);
+      const lon = Number(data.lon ?? 0);
+      upsertPeer({
+        id: String(data.nodeId ?? 'peer'),
+        name: String(data.name ?? '同伴'),
+        role: 'phone',
+        lat,
+        lon,
+        battery: Number(data.battery ?? 0.8),
+        lastSeen: Date.now(),
+        sos: type === 'sos',
+      });
+      return;
+    }
+    if (type === 'peerText') {
+      pushLog(`${String(data.name ?? '同伴')}：${String(data.text ?? '')}`);
+    }
+  }, [pushLog, upsertPeer]);
+
+  const hub = useHub(handleHubMessage);
+  hubRef.current = hub;
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -293,10 +335,20 @@ export default function App() {
         void ble.send({ k: 'p', n: nameRef.current, x: current.lat, y: current.lon, b: 100 });
       } else if (directRef.current.active) {
         directRef.current.send('p');
+      } else if (hub.connected) {
+        hub.send({
+          type: 'position',
+          nodeId: `field-${nameRef.current}`,
+          name: nameRef.current,
+          lat: current.lat,
+          lon: current.lon,
+          battery: 1,
+          ts: Date.now(),
+        });
       }
     }, 10000);
     return () => window.clearInterval(timer);
-  }, [ble, linkState, tracking]);
+  }, [ble, hub.connected, hub.send, linkState, tracking]);
 
   const sendSOS = async () => {
     if (directActive) {
@@ -314,6 +366,22 @@ export default function App() {
       const ok = await ble.send({ k: 's', n: name, x: self.lat, y: self.lon, m: '一键求救' });
       if (!ok) {
         setToast('发送失败，请检查网关');
+        return;
+      }
+    } else if (hub.connected) {
+      const ok = hub.send({
+        type: 'sos',
+        nodeId: `field-${name}`,
+        name,
+        lat: self.lat,
+        lon: self.lon,
+        battery: 1,
+        note: '一键求救',
+        level: 3,
+        ts: Date.now(),
+      });
+      if (!ok) {
+        setToast('中继发送失败');
         return;
       }
     } else if (sim) {
@@ -347,6 +415,12 @@ export default function App() {
       const ok = await ble.send({ k: 't', n: name, m: value });
       if (!ok) {
         setToast('发送失败');
+        return;
+      }
+    } else if (hub.connected) {
+      const ok = hub.send({ type: 'text', nodeId: `field-${name}`, name, text: value, ts: Date.now() });
+      if (!ok) {
+        setToast('中继发送失败');
         return;
       }
     } else if (!sim) {
@@ -396,7 +470,12 @@ export default function App() {
     localStorage.setItem('resqnet.field.name', value);
   };
 
-  const statusText = linkState === 'connected'
+  const updateHubUrl = (value: string) => {
+    setHubUrl(value);
+    localStorage.setItem('resqnet.field.hub', value);
+  };
+
+  const statusText = (linkState === 'connected'
     ? `蓝牙已连接${ble.deviceName ? ` · ${ble.deviceName}` : ''}`
     : linkState === 'sim'
       ? '演示模式'
@@ -404,7 +483,7 @@ export default function App() {
         ? '连接中…'
         : linkState === 'error'
           ? `连接失败${linkDetail ? `：${linkDetail}` : ''}`
-          : '未连接';
+          : '未连接') + (hub.connected ? ' · 控制台在线' : '');
 
   return (
     <div className="field-app">
@@ -443,6 +522,27 @@ export default function App() {
           {geoError && <p className="field-hint">{geoError}</p>}
           {toast && <p className="field-toast">{toast}</p>}
         </section>
+
+        <details className="peer-panel">
+          <summary>控制台中继（WebSocket）{hub.connected ? ' · 已连接' : ''}</summary>
+          <div className="peer-section">
+            <h3>不接 LoRa 也能互通</h3>
+            <p className="field-hint">电脑运行 node tools/link-hub/server.mjs；管理端设置填 ws://电脑IP:8088/console</p>
+            <div className="field-row">
+              <input value={hubUrl} onChange={(e) => updateHubUrl(e.target.value)} placeholder="ws://电脑IP:8088/field" />
+            </div>
+            <div className="field-row">
+              <button type="button" disabled={hub.state === 'connecting'} onClick={() => hub.connect(hubUrl, name)}>
+                连接中继
+              </button>
+              <button type="button" onClick={() => hub.disconnect()}>断开</button>
+            </div>
+            <p className="field-hint">
+              状态：{hub.state === 'connected' ? `已连接 · ${hub.detail}` : hub.state === 'connecting' ? '连接中…' : hub.state === 'error' ? `异常 · ${hub.detail}` : '未连接'}
+            </p>
+            <p className="field-hint">公网 HTTPS 页面连局域网 ws:// 会被浏览器拦截；本地 HTTP 页面或同一热点内使用正常</p>
+          </div>
+        </details>
 
         <details className="peer-panel">
           <summary>手机直连（无网关）{directActive ? ' · 已连接' : ''}</summary>
