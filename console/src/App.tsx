@@ -25,6 +25,8 @@ export default function App() {
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const [tab, setTab] = useState<Tab>('incidents');
   const [clock, setClock] = useState(() => new Date());
+  const [locateState, setLocateState] = useState<'idle' | 'locating' | 'ok' | 'error'>('idle');
+  const [locateMsg, setLocateMsg] = useState('');
 
   const gateway = useGateway(
     settings,
@@ -65,6 +67,46 @@ export default function App() {
     setSelectedId('nodeId' in node ? node.nodeId : node.id);
   };
 
+  const locateMe = () => {
+    if (!('geolocation' in navigator)) {
+      setLocateState('error');
+      setLocateMsg('当前浏览器不支持定位');
+      return;
+    }
+    setLocateState('locating');
+    setLocateMsg('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        actions.upsertNode({
+          nodeId: 'self-console',
+          name: '指挥端-本机',
+          role: 'command',
+          lat,
+          lon,
+          battery: 1,
+          ts: Date.now(),
+        });
+        setFocus({ lat, lon, zoom: 16, key: Date.now() });
+        setSelectedId('self-console');
+        setLocateState('ok');
+        setLocateMsg(`已定位：${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+      },
+      (err) => {
+        setLocateState('error');
+        setLocateMsg(
+          err.code === 1
+            ? '定位被拒绝：请点地址栏图标，允许本站获取位置'
+            : err.code === 3
+              ? '定位超时：到室外或打开 GPS 后重试'
+              : '无法获取位置，请检查系统定位服务'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+    );
+  };
+
   const sendTo = (to: string, text: string) => {
     const target = to === '*' ? null : nodes.find((n) => n.id === to) ?? null;
     const messageId = actions.createOutbound(to, target?.name ?? '全部节点', text);
@@ -83,6 +125,15 @@ export default function App() {
           </div>
         </div>
         <div className="topbar-meta">
+          <button
+            type="button"
+            className={`pill locate-pill locate-${locateState}`}
+            onClick={locateMe}
+            disabled={locateState === 'locating'}
+            title={locateMsg || '获取本机位置并在地图定位'}
+          >
+            {locateState === 'locating' ? '定位中…' : locateState === 'ok' ? '重新定位' : '定位我'}
+          </button>
           <span className="pill">{clock.toLocaleTimeString('zh-CN', { hour12: false })}</span>
           <span className={`pill status-${link.status}`}>{GATEWAY_LABEL[link.status]}</span>
           <span className={`pill ${settings.emergencyMode ? 'pill-warn' : ''}`}>
@@ -90,6 +141,10 @@ export default function App() {
           </span>
         </div>
       </header>
+
+      {locateMsg && (
+        <div className={`locate-banner locate-${locateState}`}>{locateMsg}</div>
+      )}
 
       {settings.emergencyMode && (
         <div className="emergency-banner">
