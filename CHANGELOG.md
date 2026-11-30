@@ -2,7 +2,7 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/) 与 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [Unreleased]
+## [1.1.0] - 2026-11-30
 
 ### Added
 - `tools/link-hub/`：无依赖本机 WebSocket 中继，现场端、管理端、电脑端无 LoRa 硬件也能互通
