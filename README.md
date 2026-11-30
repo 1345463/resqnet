@@ -97,6 +97,7 @@ ResQNet 的做法：
 | 电脑端 exe | Electron 免安装、本地静态服务、Web Serial、USB LoRa 桥 | 已实现 |
 | 救援队 | 按距离排序、派出/召回、地图移动与抵达 | 已实现 |
 | 手机直连 | Wi-Fi Direct（约 300 m）/ 蓝牙（约 100 m）/ WebRTC（同网络） | 已实现 |
+| 四端互通 | 现场端 / 管理端 / 电脑端经 link-hub 中继互转位置、SOS、文字与指令 | 已实现 |
 | iOS | Capacitor 工程可复用，签名与上架待做 | 规划中 |
 
 ### 硬件与无线电
@@ -175,6 +176,7 @@ desktop/              电脑端（Electron 壳 + 免安装 exe）
 firmware/gateway/     ESP32 LoRa 网关（LoRa ↔ WebSocket ↔ BLE）
 firmware/usb-bridge/  ESP32 USB LoRa 桥（LoRa ↔ 串口 JSON）
 tools/gw-sim/         网关模拟器（无硬件联调）
+tools/link-hub/       无硬件 WebSocket 中继（现场端/管理端/电脑端互通）
 tools/                npm 镜像重写代理
 docs/                 架构、协议、无线电、使用说明、作品帖
 release/              可执行产物（exe / zip / APK，Git LFS）
@@ -189,6 +191,7 @@ release/              可执行产物（exe / zip / APK，Git LFS）
 | [迭代计划](docs/02-迭代计划.md) | 版本路线、验收标准、发布流程 |
 | [无线电链路方案](docs/03-无线电链路方案.md) | B 类权限、LoRa / APRS / HaLow / 北斗、应急临时授权 |
 | [使用说明](docs/06-使用说明.md) | 演示台 / 管理端 / 现场端 / 手机直连 / 固件 / 模拟器 / 电脑端 |
+| [无硬件四端互通](tools/link-hub/README.md) | link-hub 中继用法、协议与限制 |
 | [电脑端说明](docs/07-电脑端.md) | Electron、USB 串口、免安装打包 |
 | [AI 使用情况说明](docs/09-AI使用情况说明.md) | AI 参与范围、人工把关、验证方式与代码规模 |
 | [作品帖初稿](docs/05-作品帖初稿.md) | 比赛帖五部分结构 |

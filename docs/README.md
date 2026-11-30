@@ -31,4 +31,5 @@
 - [ROADMAP.md](../ROADMAP.md)：版本路线与验收清单
 - [CHANGELOG.md](../CHANGELOG.md)：变更记录（当前 v1.0.0）
 - [firmware/gateway/README.md](../firmware/gateway/README.md)：固件接线与协议
+- [tools/link-hub/README.md](../tools/link-hub/README.md)：无硬件四端互通（WebSocket 中继）
 - [参赛清单.md](../参赛清单.md)：比赛提交 checklist
