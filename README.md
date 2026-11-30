@@ -27,7 +27,7 @@
 
 **文档**：[使用说明](docs/06-使用说明.md) · [架构设计](docs/00-可行性论证与总体架构.md) · [协议规范](docs/01-协议规范-v0.1.md) · [无线电方案](docs/03-无线电链路方案.md) · [AI 使用情况](docs/09-AI使用情况说明.md) · [作品帖终稿](docs/08-天池作品帖-终稿.md) · [全部文档](docs/README.md)
 
-**发布**：[GitHub Release v1.1.0](https://github.com/1345463/resqnet/releases/tag/v1.1.0) · [Windows 免安装包](https://github.com/1345463/resqnet/releases/download/v1.1.0/ResQNet-win64.zip) · [电脑端 exe](release/ResQNet/ResQNet.exe)
+**发布**：[GitHub Release v1.1.1](https://github.com/1345463/resqnet/releases/tag/v1.1.1) · [Windows 免安装包](https://github.com/1345463/resqnet/releases/download/v1.1.1/ResQNet-win64.zip) · [电脑端 exe](release/ResQNet/ResQNet.exe)
 
 ---
 
@@ -199,7 +199,7 @@ release/              可执行产物（exe / zip / APK，Git LFS）
 
 ## 版本与迭代
 
-当前版本 **v1.1.0**（2026-11-30）：在 v1.0.0 六端打通的基础上，新增四端互通中继、管理端定位与现场端控制台中继。
+当前版本 **v1.1.1**（2026-11-30）：在 v1.1.0 四端互通的基础上，新增 WebRTC 自定义房间口令。
 
 | 分支 | 用途 |
 |---|---|

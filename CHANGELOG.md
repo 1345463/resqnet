@@ -2,10 +2,13 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/) 与 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [Unreleased]
+## [1.1.1] - 2026-11-30
 
 ### Added
 - 现场端 WebRTC 支持自定义房间口令：两端连同一中继、输入相同口令即可自动交换 SDP 并直连，无需复制长码
+
+### Changed
+- Android APK 与 Windows 免安装包同步到 v1.1.1
 
 ## [1.1.0] - 2026-11-30
 
